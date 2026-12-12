@@ -1,0 +1,246 @@
+{
+  "scenarioId": "01-tonights-nine-alerts",
+  "name": "Tonight's Nine-Signal 3 AM Alert Scenario",
+  "description": "Authoritative 9-signal challenge scenario: chronic backup disk warning, payment latency spike, transient order-service healthcheck FAIL/OK, prior-day gateway maintenance email discovered at 03:10, checkout success drop, 23:00 notification-service deploy, SMS provider 12% error rate, and support night lead Ravi DM reporting 40+ charged without orders.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-01-disk-warn",
+      "source": "pager",
+      "sourceEventId": "pg-20261211-0307-disk",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:07:00+05:30",
+      "discoveredAt": "2026-12-11T03:07:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "db-replica-2",
+      "severity": "warning",
+      "title": "WARN disk_usage > 85% on db-replica-2",
+      "description": "Disk usage at 87% on db-replica-2 during nightly 03:00 backup window. Fires every night at 03:00 during backups for 30 days.",
+      "metric": {
+        "name": "disk_usage_percent",
+        "value": 87,
+        "threshold": 85,
+        "unit": "%",
+        "comparator": "gt"
+      },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: WARN disk_usage > 85% on db-replica-2; fires every night at 03:00 during backups for 30 days"
+    },
+    {
+      "id": "evt-02-payments-latency",
+      "source": "pager",
+      "sourceEventId": "pg-20261211-0308-paylat",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:08:00+05:30",
+      "discoveredAt": "2026-12-11T03:08:03+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payments-api",
+      "severity": "critical",
+      "title": "CRIT payments-api p99 latency 4.2s",
+      "description": "payments-api p99 latency reached 4.2s against 2.0s threshold.",
+      "metric": {
+        "name": "p99_latency_seconds",
+        "value": 4.2,
+        "threshold": 2.0,
+        "unit": "s",
+        "comparator": "gt"
+      },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: CRIT payments-api p99 latency 4.2s, threshold 2s"
+    },
+    {
+      "id": "evt-03-order-hc-fail",
+      "source": "slack",
+      "sourceEventId": "slk-alerts-030805",
+      "eventType": "health_check",
+      "occurredAt": "2026-12-11T03:08:05+05:30",
+      "discoveredAt": "2026-12-11T03:08:06+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "order-service",
+      "severity": "warning",
+      "title": "order-service healthcheck FAILED",
+      "description": "Slack #alerts reported order-service healthcheck FAILED.",
+      "status": "firing",
+      "evidenceTrust": "system_generated",
+      "rawText": "Slack #alerts: order-service healthcheck FAILED"
+    },
+    {
+      "id": "evt-04-order-hc-ok",
+      "source": "slack",
+      "sourceEventId": "slk-alerts-030845",
+      "eventType": "health_check",
+      "occurredAt": "2026-12-11T03:08:45+05:30",
+      "discoveredAt": "2026-12-11T03:08:46+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "order-service",
+      "severity": "info",
+      "title": "order-service healthcheck OK",
+      "description": "Slack #alerts reported order-service healthcheck OK 40 seconds after failure.",
+      "status": "recovered",
+      "evidenceTrust": "system_generated",
+      "rawText": "Slack #alerts: order-service healthcheck OK (40s later)"
+    },
+    {
+      "id": "evt-05-gateway-maint-email",
+      "source": "email",
+      "sourceEventId": "eml-maint-20261210-1800",
+      "eventType": "maintenance_notice",
+      "occurredAt": "2026-12-10T18:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:10:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payment-gateway",
+      "relatedServices": ["payments-api"],
+      "severity": "info",
+      "title": "Scheduled payment gateway maintenance 02:30-04:00 IST",
+      "description": "Shared inbox email from payment gateway partner sent yesterday 18:00 IST: scheduled maintenance 02:30-04:00 IST; intermittent timeouts expected.",
+      "status": "informational",
+      "evidenceTrust": "external_notice",
+      "rawText": "Email (sent 18:00 yesterday, discovered 03:10): Payment gateway scheduled maintenance 02:30-04:00 IST; intermittent timeouts expected."
+    },
+    {
+      "id": "evt-06-checkout-drop",
+      "source": "pager",
+      "sourceEventId": "pg-20261211-0312-chk",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:12:00+05:30",
+      "discoveredAt": "2026-12-11T03:12:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "severity": "critical",
+      "title": "CRIT checkout success rate 71%",
+      "description": "Checkout success rate dropped to 71% (normal baseline 97%+).",
+      "metric": {
+        "name": "checkout_success_rate",
+        "value": 71,
+        "threshold": 97,
+        "baseline": 97,
+        "unit": "%",
+        "comparator": "lt"
+      },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: CRIT checkout success rate 71%, normal 97%+"
+    },
+    {
+      "id": "evt-07-notif-deploy",
+      "source": "deploy",
+      "sourceEventId": "dep-20261210-2300-notif",
+      "eventType": "deployment",
+      "occurredAt": "2026-12-10T23:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:14:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "notification-service",
+      "severity": "info",
+      "title": "notification-service v2.14.0 deployed to production",
+      "description": "Slack deploy bot: notification-service v2.14.0 deployed to production by meghna.r at 23:00 IST.",
+      "status": "informational",
+      "actor": {
+        "id": "meghna.r",
+        "displayName": "meghna.r",
+        "role": "deployer"
+      },
+      "evidenceTrust": "system_generated",
+      "rawText": "Slack deploy bot: notification-service v2.14.0 deployed to production by meghna.r at 23:00"
+    },
+    {
+      "id": "evt-08-sms-errors",
+      "source": "pager",
+      "sourceEventId": "pg-20261211-0315-sms",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:15:00+05:30",
+      "discoveredAt": "2026-12-11T03:15:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "notification-service",
+      "relatedServices": ["sms-provider"],
+      "severity": "warning",
+      "title": "WARN SMS provider error rate 12%",
+      "description": "SMS provider error rate elevated at 12%.",
+      "metric": {
+        "name": "sms_provider_error_rate",
+        "value": 12,
+        "unit": "%",
+        "comparator": "gt"
+      },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: WARN SMS provider error rate 12%"
+    },
+    {
+      "id": "evt-09-ravi-support-dm",
+      "source": "support",
+      "sourceEventId": "slk-dm-ravi-0318",
+      "eventType": "customer_report",
+      "occurredAt": "2026-12-11T03:18:00+05:30",
+      "discoveredAt": "2026-12-11T03:18:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "relatedServices": ["payments-api", "order-service"],
+      "severity": "critical",
+      "title": "Support report: 40+ customers charged without order creation",
+      "description": "Support night lead Ravi DM: 40+ customers report money deducted (paisa kat gaya) without order created.",
+      "status": "reported",
+      "actor": {
+        "id": "ravi.support",
+        "displayName": "Ravi",
+        "role": "support_night_lead"
+      },
+      "evidenceTrust": "human_reported",
+      "rawText": "Slack DM from support night lead Ravi: \"40+ customers bol rahe hain paisa kat gaya but order nahi hua, kya ho raha hai?\""
+    }
+  ],
+  "maintenanceWindows": [
+    {
+      "id": "maint-pgw-20261211",
+      "provider": "payment-gateway-partner",
+      "service": "payment-gateway",
+      "sentAt": "2026-12-10T18:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:10:00+05:30",
+      "validFrom": "2026-12-11T02:30:00+05:30",
+      "validUntil": "2026-12-11T04:00:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "expectedImpact": "Intermittent timeouts expected during scheduled gateway maintenance",
+      "source": "shared-inbox-email",
+      "confidence": "moderate"
+    }
+  ],
+  "deployments": [
+    {
+      "id": "dep-notif-v2.14.0",
+      "service": "notification-service",
+      "version": "v2.14.0",
+      "deployedAt": "2026-12-10T23:00:00+05:30",
+      "actor": "meghna.r",
+      "environment": "production",
+      "source": "slack-deploy-bot"
+    }
+  ],
+  "historicalPatterns": [
+    {
+      "fingerprint": "pager|db-replica-2|disk_usage_percent",
+      "service": "db-replica-2",
+      "metricOrPattern": "disk_usage > 85%",
+      "firstSeen": "2026-11-11T03:00:00+05:30",
+      "lastSeen": "2026-12-10T03:07:00+05:30",
+      "occurrenceCount": 30,
+      "typicalTimeWindow": {
+        "startIst": "02:55",
+        "endIst": "03:35",
+        "reason": "Nightly backup job temporary snapshot usage"
+      },
+      "typicalMaxValue": 89,
+      "recoveryPattern": "Auto-clears after nightly backup completes (~03:35 IST)",
+      "knownIssueStatus": "active_known_noise",
+      "expiresAt": "2026-12-25T00:00:00+05:30",
+      "reopenConditions": [
+        "Disk usage exceeds 92% or grows materially above 89% historical ceiling",
+        "Alert persists past 03:45 IST backup window",
+        "Alert fires outside 02:55-03:35 IST window",
+        "Customer-facing DB dependency or replication lag degrades"
+      ]
+    }
+  ]
+}
