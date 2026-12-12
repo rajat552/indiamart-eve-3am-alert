@@ -1,0 +1,16 @@
+services:
+  agent:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - AGENT_MODE=fixture
+      - LOG_LEVEL=info
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

@@ -1,0 +1,7 @@
+node_modules
+.git
+.eve
+.output
+.env.local
+submission
+Phase
