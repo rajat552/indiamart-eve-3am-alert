@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatSlackBlocks, postSlackBrief } from "../../agent/channels/slack.js";
-import { formatTelegramMessage, sendTelegramBrief } from "../../agent/channels/telegram.js";
+import { formatSlackBlocks, postSlackBrief } from "../../agent/lib/channels/slack.js";
+import { formatTelegramMessage, sendTelegramBrief } from "../../agent/lib/channels/telegram.js";
 import { transcribeVoiceNote } from "../../agent/lib/voice/transcribe.js";
 import { ApprovalQueue } from "../../agent/lib/policy/approval-queue.js";
 import { buildDraftTuningPr } from "../../agent/lib/review/tuning-pr.js";

@@ -53,8 +53,8 @@ export async function postSlackBrief(
   return { ok: Boolean(json.ok), ts: json.ts, mode: "live" };
 }
 
-import { ApprovalQueue } from "../lib/policy/approval-queue.js";
-import { isAuthorizedForAction, type OnCallRole } from "../lib/policy/rbac.js";
+import { ApprovalQueue } from "../policy/approval-queue.js";
+import { isAuthorizedForAction, type OnCallRole } from "../policy/rbac.js";
 
 export function handleSlackInteraction(
   queue: ApprovalQueue,

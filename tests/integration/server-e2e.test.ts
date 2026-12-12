@@ -5,8 +5,8 @@ import type { AddressInfo } from "node:net";
 import { createAppServer } from "../../agent/server.js";
 import { createStateStore, RedisStateStore } from "../../agent/lib/state/redis-store.js";
 import { ApprovalQueue } from "../../agent/lib/policy/approval-queue.js";
-import { handleSlackInteraction } from "../../agent/channels/slack.js";
-import { handleTelegramUpdate } from "../../agent/channels/telegram.js";
+import { handleSlackInteraction } from "../../agent/lib/channels/slack.js";
+import { handleTelegramUpdate } from "../../agent/lib/channels/telegram.js";
 
 test("RedisStateStore wraps RedisClientLike and createStateStore falls back to memory", async () => {
   const mem = createStateStore();

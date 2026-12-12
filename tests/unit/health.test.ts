@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLiveness, getReadiness } from "../../agent/channels/health.js";
+import { getLiveness, getReadiness } from "../../agent/lib/channels/health.js";
 
 test("getLiveness returns 200 ok", () => {
   const res = getLiveness();

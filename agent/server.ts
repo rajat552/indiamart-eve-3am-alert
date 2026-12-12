@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { getLiveness, getReadiness } from "./channels/health.js";
+import { getLiveness, getReadiness } from "./lib/channels/health.js";
 import { pagerDutyAdapter, verifyPagerDutySignature } from "./lib/adapters/pagerduty.js";
 import { alertmanagerAdapter } from "./lib/adapters/alertmanager.js";
 import { datadogAdapter } from "./lib/adapters/datadog.js";

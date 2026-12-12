@@ -41,7 +41,7 @@ export async function sendTelegramBrief(
   return { ok: res.ok, mode: "live" };
 }
 
-import { transcribeVoiceNote } from "../lib/voice/transcribe.js";
+import { transcribeVoiceNote } from "../voice/transcribe.js";
 
 export async function handleTelegramUpdate(update: {
   text?: string;
