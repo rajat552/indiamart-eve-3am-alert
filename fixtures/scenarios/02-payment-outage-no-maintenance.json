@@ -1,0 +1,62 @@
+{
+  "scenarioId": "02-payment-outage-no-maintenance",
+  "name": "Payment Outage Without Gateway Maintenance",
+  "description": "Counterfactual: payment latency and checkout drop with support report, but no gateway maintenance email exists.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-02-payments-latency",
+      "source": "pager",
+      "sourceEventId": "pg-c2-0308-paylat",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:08:00+05:30",
+      "discoveredAt": "2026-12-11T03:08:03+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payments-api",
+      "severity": "critical",
+      "title": "CRIT payments-api p99 latency 4.2s",
+      "metric": { "name": "p99_latency_seconds", "value": 4.2, "threshold": 2.0, "unit": "s", "comparator": "gt" },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: CRIT payments-api p99 latency 4.2s, threshold 2s"
+    },
+    {
+      "id": "evt-06-checkout-drop",
+      "source": "pager",
+      "sourceEventId": "pg-c2-0312-chk",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:12:00+05:30",
+      "discoveredAt": "2026-12-11T03:12:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "severity": "critical",
+      "title": "CRIT checkout success rate 71%",
+      "metric": { "name": "checkout_success_rate", "value": 71, "threshold": 97, "baseline": 97, "unit": "%", "comparator": "lt" },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: CRIT checkout success rate 71%, normal 97%+"
+    },
+    {
+      "id": "evt-09-ravi-support-dm",
+      "source": "support",
+      "sourceEventId": "slk-c2-ravi-0318",
+      "eventType": "customer_report",
+      "occurredAt": "2026-12-11T03:18:00+05:30",
+      "discoveredAt": "2026-12-11T03:18:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "relatedServices": ["payments-api", "order-service"],
+      "severity": "critical",
+      "title": "Support report: 40+ customers charged without order creation",
+      "status": "reported",
+      "actor": { "id": "ravi.support", "displayName": "Ravi", "role": "support_night_lead" },
+      "evidenceTrust": "human_reported",
+      "rawText": "Slack DM from Ravi: 40+ customers charged without order."
+    }
+  ],
+  "maintenanceWindows": [],
+  "deployments": [],
+  "historicalPatterns": []
+}
