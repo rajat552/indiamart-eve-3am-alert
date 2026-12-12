@@ -40,3 +40,21 @@ export async function sendTelegramBrief(
   });
   return { ok: res.ok, mode: "live" };
 }
+
+import { transcribeVoiceNote } from "../lib/voice/transcribe.js";
+
+export async function handleTelegramUpdate(update: {
+  text?: string;
+  voiceBytes?: Uint8Array;
+  sttApiKey?: string;
+}): Promise<{ command: string; transcript?: string }> {
+  if (update.voiceBytes) {
+    const res = await transcribeVoiceNote(update.voiceBytes, { apiKey: update.sttApiKey });
+    return { command: "voice_followup", transcript: res.text };
+  }
+  const normalized = (update.text ?? "").trim().toLowerCase();
+  if (["ack", "details", "draft-update", "hold"].includes(normalized)) {
+    return { command: normalized };
+  }
+  return { command: "followup" };
+}

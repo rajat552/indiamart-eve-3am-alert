@@ -52,3 +52,25 @@ export async function postSlackBrief(
   const json = (await res.json()) as { ok?: boolean; ts?: string };
   return { ok: Boolean(json.ok), ts: json.ts, mode: "live" };
 }
+
+import { ApprovalQueue } from "../lib/policy/approval-queue.js";
+import { isAuthorizedForAction, type OnCallRole } from "../lib/policy/rbac.js";
+
+export function handleSlackInteraction(
+  queue: ApprovalQueue,
+  params: {
+    approvalId: string;
+    action: string;
+    role: OnCallRole;
+    decision: "approved" | "rejected" | "aborted";
+  },
+): { ok: boolean; status: string; reason?: string } {
+  if (!isAuthorizedForAction(params.role, params.action)) {
+    return { ok: false, status: "unauthorized", reason: "Role not permitted for this action" };
+  }
+  const resolved = queue.resolve(params.approvalId, params.decision);
+  if (!resolved) {
+    return { ok: false, status: "not_found", reason: "Approval request not found" };
+  }
+  return { ok: true, status: resolved.status };
+}
