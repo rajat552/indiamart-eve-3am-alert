@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "eve build",
+    "demo": "tsx scripts/demo.ts",
     "deploy": "eve deploy",
     "dev": "eve dev",
     "eval": "eve eval",
