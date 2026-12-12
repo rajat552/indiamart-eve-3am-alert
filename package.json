@@ -16,7 +16,8 @@
     "lint": "tsc --noEmit",
     "start": "eve start",
     "test": "node --import tsx --test tests/unit/*.test.ts tests/integration/*.test.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "prepare": "husky"
   },
   "dependencies": {
     "@vercel/connect": "2.9.2",
@@ -29,7 +30,9 @@
     "@types/node": "26.x",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
     "just-bash": "^3.6.4",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "7.0.2",
@@ -37,5 +40,10 @@
   },
   "engines": {
     "node": "26.x"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "prettier --write"
+    ]
   }
 }
