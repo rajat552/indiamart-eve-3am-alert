@@ -14,3 +14,4 @@ COPY --from=builder /app/agent ./agent
 COPY --from=builder /app/.eve ./.eve
 EXPOSE 3000
 CMD ["npm", "start"]
+

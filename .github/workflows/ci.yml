@@ -33,3 +33,4 @@ jobs:
 
       - name: Build EVE agent
         run: npm run build
+
