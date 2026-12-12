@@ -1,0 +1,30 @@
+{
+  "scenarioId": "06-support-report-with-missing-metrics",
+  "name": "Support Report With Missing Metrics",
+  "description": "Counterfactual: support DM reports 40+ customers charged without orders, while metric alerts are missing.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-c6-ravi",
+      "source": "support",
+      "sourceEventId": "slk-c6-ravi",
+      "eventType": "customer_report",
+      "occurredAt": "2026-12-11T03:18:00+05:30",
+      "discoveredAt": "2026-12-11T03:18:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "relatedServices": ["payments-api", "order-service"],
+      "severity": "critical",
+      "title": "Support report: 40+ customers charged without order creation",
+      "status": "reported",
+      "actor": { "id": "ravi.support", "displayName": "Ravi", "role": "support_night_lead" },
+      "evidenceTrust": "human_reported",
+      "rawText": "Slack DM from support night lead Ravi: 40+ customers report paisa kat gaya but order nahi hua."
+    }
+  ],
+  "maintenanceWindows": [],
+  "deployments": [],
+  "historicalPatterns": []
+}
