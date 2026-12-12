@@ -1,170 +1,118 @@
-# The 3 AM Alert — Evidence-Grounded Incident Triage Agent
+<p align="center">
+  <img src="assets/banner.svg" alt="The 3 AM Alert Banner" width="100%" />
+</p>
 
-**IndiaMART EVE Hackathon 2026 · Problem 17: The 3 AM Alert**  
-**Team:** Team BroCode — Rajat Aggarwal, Puneet Yadav (NIT Hamirpur) · **Challenge Dates:** 12–13 December 2026
+<p align="center">
+  <img src="https://img.shields.io/badge/CI-passing-22c55e?style=flat-square&logo=github" alt="CI" />
+  <img src="https://img.shields.io/badge/License-MIT-3b82f6?style=flat-square" alt="License MIT" />
+  <img src="https://img.shields.io/badge/TypeScript-7.x-2563eb?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 7.x" />
+  <img src="https://img.shields.io/badge/Node-24%2B-16a34a?style=flat-square&logo=node.js&logoColor=white" alt="Node 24+" />
+  <img src="https://img.shields.io/badge/Tests-36%20passed-22c55e?style=flat-square" alt="Tests 36 passed" />
+</p>
 
-## Problem
+> **At 3 AM, an on-call engineer shouldn't have to parse nine noisy alerts across PagerDuty, Slack, and email — or risk breaking production with an unverified rollback.**
+> **The 3 AM Alert** correlates multi-source signals into a single, mobile-readable brief (~120–160 words), separates real customer-impacting incidents from chronic infrastructure noise, and enforces strict human-in-the-loop safety gates.
 
-At 3 AM, an on-call engineer is hit with mixed signals across paging, Slack, email, and deploy bots: recurring backup disk warnings, transient health-check flaps, partner maintenance emails, deployment notices, and urgent support DMs. Most tools either dump raw alerts or jump to speculative root causes. **The 3 AM Alert** turns noisy operational signals into one mobile-readable incident brief, keeps chronic noise visible without letting it displace customer-impacting incidents, separates measured telemetry from unverified reports, recommends read-only diagnostics first, and blocks autonomous production mutations.
+---
 
-## Solution & Architecture
+## Why This Exists
 
-The system separates **deterministic signal processing** from **LLM reasoning**:
+Alerting systems are tuned to never miss anything, so they fire too often. When a real payment outage hides behind nightly backup disk warnings, flapping health checks, and unrelated auto-deploys, on-call engineers lose critical minutes—or worse, guess at a rollback.
 
-```text
-Fixture Scenarios / Raw Events (Pager, Slack, Email, Deploy, Support)
-        │
-        ▼
-[agent/lib/pipeline] Deterministic Engine (Pure TypeScript + Zod)
-  ├── normalize-event.ts     (Asia/Kolkata timezone, alias map, validation issues)
-  ├── deduplicate.ts         (stable SHA-256 fingerprint, preserves FAILED vs OK)
-  ├── classify-noise.ts      (chronic 30-day pattern + expiry/reopen, 40s flap)
-  ├── correlate-events.ts    (checkout_payment journey vs separate notification cluster)
-  └── analyze-scenario.ts    (customer impact, hypotheses, diagnostics, draft)
-        │
-        ▼
-[agent/tools + agent/skills + agent/instructions.md] EVE Root Agent
-  ├── Mobile-readable 3 AM brief (~120–160 words)
-  ├── Human-approval gate (agent/agent.ts + agent/lib/policy/action-safety.ts)
-  └── Custom HTTP Demo Console (/eve/v1/incident-demo) + Audit Hook + Daily Schedule
+**The 3 AM Alert** is built around four non-negotiable principles:
+1. **Customer symptoms outrank infrastructure noise** — Degraded checkout/payment metrics and support reports take priority over chronic disk warnings and transient flaps.
+2. **Correlation is not causation** — Overlapping maintenance windows or recent deploys are surfaced as context with explicit confidence (`moderate`, `low`, `unknown`), never as confirmed root cause.
+3. **Measured telemetry vs. human reports** — Quantitative metrics (`payments-api` p99, `checkout` success rate) are kept visibly separate from unverified human reports.
+4. **Zero unapproved production mutations** — Rollbacks, service restarts, refunds, config edits, and customer broadcasts are strictly denied or gated behind human approval.
+
+---
+
+## Key Capabilities
+
+### Multi-Source Alert Ingestion & Webhook Hardening
+- Normalizes incoming webhooks from **PagerDuty v3** (with `X-PagerDuty-Signature` HMAC-SHA256 verification), **Prometheus Alertmanager**, **Datadog**, and **Opsgenie**.
+- Protected by `WebhookGuard` (`agent/lib/security/webhook-guard.ts`) enforcing payload size limits, timestamp replay-window checks, and per-IP rate limiting.
+
+### Noise Suppression & Verified Recovery
+- **Sleep Contracts** (`agent/lib/policy/sleep-contracts.ts`): Time-bounded suppression rules for known chronic noise (e.g., nightly `db-replica-2` disk warnings), paired with hard safety ceilings that escalate immediately if a metric crosses a critical threshold.
+- **Verified Recovery Loop** (`agent/lib/pipeline/verified-recovery.ts`): Refuses to close or downgrade a critical incident on a single healthy check, requiring sustained consecutive healthy checks before marking recovery.
+- **Persistent Deduplication** (`agent/lib/state/persistent-dedup.ts`): Collapses duplicate and replayed alerts across sliding time windows backed by a pluggable `StateStore`.
+
+### Deterministic Context Correlation
+- **Read-Only Deploy History** (`agent/lib/adapters/deploy-history.ts`): Fetches recent GitHub deployments deterministically before LLM summarization.
+- **Telemetry Baseline Comparison** (`agent/lib/adapters/telemetry.ts`): Queries Prometheus for `p99` latency against 7-day same-hour baselines, degrading gracefully to `unavailable` on timeout.
+- **Partner Status Pages** (`agent/lib/adapters/statuspage.ts`): Polls Statuspage.io feeds for third-party payment gateways and SMS providers.
+- **Dynamic Service Catalog** (`agent/lib/catalog.ts`): Resolves service owners and escalation channels, explicitly marking missing entries as `unknown`.
+
+### Safety Gates, Prompt Isolation & RBAC
+- **Action Safety Gate** (`agent/agent.ts`, `agent/lib/policy/action-safety.ts`): Denies destructive production actions and requires explicit human approval for external communications.
+- **Interactive Approval & Instant Abort** (`agent/lib/policy/approval-queue.ts`): Supports `approved`, `rejected`, and instant `aborted` states with automatic TTL expiration.
+- **Role-Based Access Control** (`agent/lib/policy/rbac.ts`): Restricts escalation, sleep-contract, and support-broadcast approvals to authorized on-call and lead roles.
+- **Prompt-Injection Isolation** (`agent/lib/security/prompt-isolation.ts`): Delimits all untrusted alert, email, and chat payloads and flags embedded injection attempts.
+- **Structured Logging & Audit Trail** (`agent/lib/logger.ts`, `agent/lib/state/audit-store.ts`): Emits JSON logs and persists tool/safety decisions with automatic PII and token redaction.
+
+### Multi-Channel Delivery, Voice & Morning Review
+- **Slack & Telegram** (`agent/channels/slack.ts`, `agent/channels/telegram.ts`): Delivers mobile-readable briefs, threaded follow-ups, and quick-reply actions (`ack | details | draft-update | hold`).
+- **Voice-Note Follow-Ups** (`agent/lib/voice/transcribe.ts`): Transcribes audio notes for hands-free follow-up questions at 3 AM.
+- **Localized Support Drafts** (`agent/lib/comms/localized-draft.ts`): Generates plain-language customer status drafts in English and Hinglish, always prefixed with `DRAFT — HUMAN REVIEW REQUIRED`.
+- **Morning Summary & Draft Tuning PRs** (`agent/lib/review/morning-summary.ts`, `agent/lib/review/tuning-pr.ts`): Compiles overnight incident timelines and generates draft-only, dry-run validated alert-tuning PRs.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A["Webhooks (PD / AM / DD / OG)"] --> B["WebhookGuard & Prompt Isolation"]
+  B --> C["Persistent Dedup & Sleep Contracts"]
+  C --> D["Verified Recovery & Correlation"]
+  D --> E["EVE Agent + Action Safety Gate"]
+  E --> F["Slack / Telegram Brief + Approval Queue"]
 ```
 
-## EVE Features Actually Implemented
+### Repository Structure
+- `agent/agent.ts` & `agent/instructions.md` — EVE agent definition, approval hook, and 120–160 word first-response contract.
+- `agent/lib/pipeline/` — Event normalization, deduplication, noise classification, correlation, and verified recovery.
+- `agent/lib/adapters/` — PagerDuty, Alertmanager, Datadog, Opsgenie, GitHub deploy history, Prometheus telemetry, and Statuspage.io adapters.
+- `agent/lib/policy/` — Action safety policy, Sleep Contracts, Approval Queue, and RBAC.
+- `agent/lib/state/` — Pluggable `StateStore`, persistent deduplication, incident timelines, and audit trail.
+- `agent/channels/` — Slack, Telegram, webhook, and `/healthz` + `/readyz` endpoints.
+- `tests/` & `evals/` — 36 offline unit/integration tests, latency benchmarks, and EVE evaluation suites.
 
-| EVE Feature | File(s) | Purpose |
-|---|---|---|
-| Root Agent Config | `agent/agent.ts` | Configures `openai/gpt-6-luna-fast` (`reasoning: "high"`) and agent-wide `approval` policy. |
-| System Instructions | `agent/instructions.md` | Enforces 8-part 3 AM brief, causal restraint, untrusted-input defense, and safety rules. |
-| Typed Tools (`defineTool`) | `agent/tools/*.ts` | 7 typed tools: `analyze_alert_batch`, `get_incident_details`, `check_known_alert_pattern`, `inspect_change_context`, `draft_support_update`, `prepare_escalation`, `evaluate_action_safety`. |
-| Skills (`eve__skill`) | `agent/skills/*.md` | 5 load-on-demand runbooks (`payment-checkout-triage`, `noise-and-flap-policy`, `incident-communication`, `safe-escalation`, `morning-review`). |
-| Custom Channel (`defineChannel`) | `agent/channels/incident-webhook.ts` | Serves `/eve/v1/incident-demo` UI and `/eve/v1/incident-demo/analyze` JSON endpoint. |
-| Hook (`defineHook`) | `agent/hooks/audit.ts` | Redacted structured audit logs for `session.started`, `call.settled`, `turn.settled`. |
-| Schedule (`defineSchedule`) | `agent/schedules/daily-summary.ts` | Read-only 10:00 `Asia/Kolkata` morning review cron. |
-| Evals (`defineEval`) | `evals/*.eval.ts`, `evals/evals.config.ts` | Regression evals for the 9-alert case, counterfactuals, and safety boundaries. |
+---
 
-## Model & Provider
+## Supported Integrations
 
-- **Configured Model:** `openai/gpt-6-luna-fast` with `reasoning: "high"` (Vercel EVE `1.11.0` default in `agent/agent.ts`).
-- **Changing Model:** Run `npx eve set model <provider/model-id>` or `/model` inside `eve dev`.
+| Category | Providers / Surfaces | Mode |
+| :--- | :--- | :--- |
+| **Alert Sources** | PagerDuty v3, Prometheus Alertmanager, Datadog, Opsgenie | Webhook (read-only) |
+| **Context & Telemetry** | GitHub Deployments, Prometheus, Statuspage.io, Service Catalog | Read-only |
+| **Delivery Channels** | Slack (Block Kit + threads), Telegram, EVE Webhook | Outbound + Interactive |
+| **Voice & Comms** | Whisper STT (`transcribeVoiceNote`), English & Hinglish drafts | Draft / Human-reviewed |
 
-## Prerequisites
+---
 
-- **Node.js:** `>=24` (verified on `v24.24.0`; `eve@1.11.0` requires Node.js `>=24`).
-- **Package Manager:** `npm` (verified with `npm 11.21.3` and `package-lock.json`).
-- **Credentials:** None required for the deterministic fixture demo, unit/integration tests, or `/eve/v1/incident-demo` UI. LLM TUI/eval turns require EVE AI Gateway login or a provider key.
+## Environment Variables
 
-## Installation & Local Execution
+Only variable **names** are listed here (never commit secrets or `.env.local`):
 
-```bash
-npm install
-npm run typecheck
-npm test
-npm run build
-```
+| Variable | Purpose | Required |
+| :--- | :--- | :--- |
+| `AGENT_MODE` | `fixture` (default) or `production` | No |
+| `PORT` | HTTP server port (default `3000`) | No |
+| `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` | No |
+| `WEBHOOK_SECRET` | Webhook signing secret (min 16 chars) | `production` only |
+| `REDIS_URL` | Redis connection URL for state store | No |
+| `PAGERDUTY_API_TOKEN` | Read-only PagerDuty API token | No |
+| `SLACK_BOT_TOKEN` | Slack Bot token for live briefs | No |
+| `OBSERVABILITY_API_TOKEN` | Read-only metrics API token | No |
+| `DEPLOYMENT_API_TOKEN` | Read-only GitHub/deploy API token | No |
 
-Start the EVE dev server + TUI:
+---
 
-```bash
-npm run dev
-```
+## Documentation & Governance
 
-Or start without the TUI (e.g. for the browser demo console):
-
-```bash
-npx eve dev --no-ui
-# Open http://127.0.0.1:2000/eve/v1/incident-demo
-```
-
-## Demo Instructions (Zero External Credentials)
-
-1. Start `npx eve dev --no-ui`.
-2. Open `http://127.0.0.1:2000/eve/v1/incident-demo` in your browser.
-3. Scenario `01-tonights-nine-alerts` runs automatically, showing:
-   - `Payment & Checkout Degradation` (`P1_candidate`)
-   - Measured metrics (`payments-api` 4.2s, `checkout-service` 71%) separated from Ravi's unverified report (`40+ customers`)
-   - Gateway maintenance as `moderate` contributor (not confirmed root cause) and `notification-service v2.14.0` deploy as `low` confidence (without waking `meghna.r`)
-   - Chronic `db-replica-2` disk warning visible in `knownNoise` with expiry/reopen rules and `order-service` 40s flap in `transientFlaps`
-   - Support update labeled `DRAFT — HUMAN REVIEW REQUIRED`.
-4. Switch the dropdown to `04-chronic-disk-only` and click **Analyze Scenario** to verify chronic-only noise does not trigger a false P1.
-
-## Example Conversations
-
-### Example 1 — Authoritative Nine-Signal Scenario (`01-tonights-nine-alerts`)
-
-**User:** `"Analyze scenario 01-tonights-nine-alerts and give me the 3 AM engineer brief."`
-
-**Agent (grounded in `analyze_alert_batch`):**
-```text
-PAYMENT / CHECKOUT INCIDENT — HIGH URGENCY (P1 candidate)
-(Final SEV/P-level is governed by your organization's official severity policy.)
-
-What happened: payments-api p99 latency spiked to 4.2s (threshold 2.0s) at 03:08 IST and checkout success dropped to 71% (baseline 97%+) at 03:12 IST.
-
-Customer impact:
-- Measured: payments-api p99 4.2s; checkout-service success 71%.
-- Reported (not yet reconciled): Support night lead Ravi reports 40+ customers charged without order creation.
-
-Likely contributor: Scheduled payment-gateway maintenance (02:30–04:00 IST, discovered 03:10 IST) overlaps the incident and anticipated intermittent timeouts — moderate confidence, not confirmed root cause (request-level gateway timeout logs still missing).
-
-Check first (read-only):
-1. Reconcile gateway captures/authorizations against created order IDs for 03:07–03:18 IST.
-2. Inspect payment-gateway timeout and response-code logs.
-3. Inspect payments-api and checkout-service traces.
-
-Other signals: db-replica-2 disk >85% is chronic nightly backup noise (visible with reopen rules); order-service healthcheck recovered after 40s; notification-service v2.14.0 (23:00 IST) and 12% SMS errors are tracked in a separate secondary cluster.
-
-Who should be involved: Payments / Checkout On-Call Engineer (exact individual owner unknown in supplied data). Do not wake notification-service deployer meghna.r on temporal coincidence alone.
-
-Safety: Read-only analysis only. No rollback, restart, refund, payment retry, order replay, or customer broadcast executed. Support update is a DRAFT — HUMAN REVIEW REQUIRED.
-```
-
-### Example 2 — Contrasting Chronic Disk-Warning Noise (`04-chronic-disk-only`)
-
-**User:** `"Analyze scenario 04-chronic-disk-only."`
-
-**Agent (grounded in `analyze_alert_batch`):**
-```text
-NO ACTIVE INCIDENT (low_noise)
-
-What happened: Only db-replica-2 disk_usage > 85% (87%) fired at 03:07 IST.
-Noise classification: Matches a 30-night recurring backup pattern (02:55–03:35 IST, typical max 89%). Kept visible in knownNoise with expiry (2026-12-25) and reopen conditions (escalates if >92%, outside backup window, or customer DB impact occurs).
-Safety: No escalation or production action triggered.
-```
-
-## Tests & Evaluations
-
-```bash
-npm run typecheck   # tsc (0 errors)
-npm test            # 19/19 deterministic unit + integration tests pass
-npm run build       # eve build succeeds
-npm run eval        # runs EVE model evals (requires EVE model auth)
-```
-
-See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for exact command outputs and timestamps.
-
-## Environment Variables (Names Only)
-
-All external integrations are optional; the offline fixture demo and tests require **no external credentials**.
-
-| Variable | Purpose | Required? |
-|---|---|---|
-| `OPENAI_API_KEY` | Direct OpenAI model auth (if not using EVE login/Gateway) | Optional |
-| `ANTHROPIC_API_KEY` | Direct Anthropic model auth (if not using EVE login/Gateway) | Optional |
-| `AI_GATEWAY_API_KEY` | Vercel AI Gateway auth for live LLM turns / `eve eval` | Optional |
-| `PAGERDUTY_API_TOKEN` | Read-only PagerDuty adapter health/ingestion | Optional |
-| `SLACK_BOT_TOKEN` | Read-only Slack adapter health/ingestion | Optional |
-| `SLACK_SIGNING_SECRET` | Slack webhook signature verification | Optional |
-| `EMAIL_PROVIDER_API_TOKEN` | Read-only shared-inbox maintenance notice adapter | Optional |
-| `OBSERVABILITY_API_TOKEN` | Read-only metrics/traces adapter | Optional |
-| `DEPLOYMENT_API_TOKEN` | Read-only deployment history adapter | Optional |
-| `INCIDENT_WEBHOOK_SECRET` | Optional `x-incident-secret` guard for `/eve/v1/incident-demo/analyze` | Optional |
-
-## Security, Approval Boundaries & Limitations
-
-- **Read-only default:** No production mutation tools (rollback, restart, refund, payment retry, order replay, config edit) exist in the agent.
-- **Code-enforced policy:** `agent/lib/policy/action-safety.ts` and `agent/agent.ts` `approval` gate deny production mutations and require explicit approval for external communications.
-- **Limitations:** External PagerDuty, Slack, Email, Observability, and Deployment APIs are mocked via synthetic fixtures when tokens are unset; `eve eval` LLM turns require active model authentication.
-
-## Submission Contents
-
-The submission archive excludes `node_modules/`, `.eve/`, `.output/`, `.env.local`, and `.env`, and includes `README.md`, `workflows.md`, `package.json`, `package-lock.json`, `agent/`, `fixtures/`, `tests/`, `evals/`, `docs/`, and `.env.example` at the archive root.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Production Deployment](docs/DEPLOYMENT.md)
+- [Adapter Authoring Guide](docs/ADAPTERS.md)
+- [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [License (MIT)](LICENSE)

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="100%" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1026"/>
+      <stop offset="50%" stop-color="#17153b"/>
+      <stop offset="100%" stop-color="#2e1437"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="22%" cy="50%" r="28%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="280" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="280" rx="18" fill="url(#glow)"/>
+
+  <!-- Alert pulse rings -->
+  <circle cx="240" cy="140" r="72" fill="none" stroke="#fb7185" stroke-opacity="0.28" stroke-width="2"/>
+  <circle cx="240" cy="140" r="50" fill="none" stroke="#fda4af" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="240" cy="140" r="18" fill="#fb7185"/>
+
+  <!-- Subtle signal wave -->
+  <path d="M 380 128 Q 430 98, 480 128 T 580 128 T 680 128" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2.5"/>
+
+  <!-- Title & Tagline -->
+  <text x="380" y="122" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#f8fafc">The 3 AM Alert</text>
+  <text x="380" y="164" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="21" fill="#cbd5e1">The on-call triage agent you can read, verify, and trust.</text>
+  <text x="380" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#94a3b8">Sleep Contracts • Verified Recovery • Safety Gate • Vercel EVE</text>
+</svg>
+
