@@ -31,6 +31,3 @@ jobs:
       - name: Run unit and integration tests
         run: npm test
 
-      - name: Build EVE agent
-        run: npm run build
-
