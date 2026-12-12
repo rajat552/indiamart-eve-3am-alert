@@ -1,0 +1,59 @@
+{
+  "scenarioId": "03-maintenance-no-customer-impact",
+  "name": "Gateway Maintenance With Normal Metrics",
+  "description": "Counterfactual: scheduled gateway maintenance notice exists, but payment/checkout metrics are normal and no support complaints arrived.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-05-gateway-maint-email",
+      "source": "email",
+      "sourceEventId": "eml-c3-maint",
+      "eventType": "maintenance_notice",
+      "occurredAt": "2026-12-10T18:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:10:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payment-gateway",
+      "relatedServices": ["payments-api"],
+      "severity": "info",
+      "title": "Scheduled payment gateway maintenance 02:30-04:00 IST",
+      "status": "informational",
+      "evidenceTrust": "external_notice",
+      "rawText": "Email: Payment gateway scheduled maintenance 02:30-04:00 IST."
+    },
+    {
+      "id": "evt-c3-pay-ok",
+      "source": "metrics",
+      "sourceEventId": "met-c3-pay-ok",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:12:00+05:30",
+      "discoveredAt": "2026-12-11T03:12:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payments-api",
+      "severity": "info",
+      "title": "payments-api p99 latency 0.6s (healthy)",
+      "metric": { "name": "p99_latency_seconds", "value": 0.6, "threshold": 2.0, "unit": "s", "comparator": "gt" },
+      "status": "recovered",
+      "evidenceTrust": "measured",
+      "rawText": "payments-api p99 latency 0.6s within 2.0s threshold"
+    }
+  ],
+  "maintenanceWindows": [
+    {
+      "id": "maint-pgw-c3",
+      "provider": "payment-gateway-partner",
+      "service": "payment-gateway",
+      "sentAt": "2026-12-10T18:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:10:00+05:30",
+      "validFrom": "2026-12-11T02:30:00+05:30",
+      "validUntil": "2026-12-11T04:00:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "expectedImpact": "Intermittent timeouts expected",
+      "source": "shared-inbox-email",
+      "confidence": "moderate"
+    }
+  ],
+  "deployments": [],
+  "historicalPatterns": []
+}
