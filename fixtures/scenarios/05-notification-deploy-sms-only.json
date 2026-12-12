@@ -1,0 +1,56 @@
+{
+  "scenarioId": "05-notification-deploy-sms-only",
+  "name": "Notification Deploy and SMS Errors Only",
+  "description": "Counterfactual: notification-service v2.14.0 deployed at 23:00 followed by 12% SMS provider error rate at 03:15, with no payment or checkout symptoms.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-c5-deploy",
+      "source": "deploy",
+      "sourceEventId": "dep-c5-notif",
+      "eventType": "deployment",
+      "occurredAt": "2026-12-10T23:00:00+05:30",
+      "discoveredAt": "2026-12-11T03:14:00+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "notification-service",
+      "severity": "info",
+      "title": "notification-service v2.14.0 deployed to production",
+      "status": "informational",
+      "actor": { "id": "meghna.r", "displayName": "meghna.r", "role": "deployer" },
+      "evidenceTrust": "system_generated",
+      "rawText": "Slack deploy bot: notification-service v2.14.0 deployed to production by meghna.r at 23:00"
+    },
+    {
+      "id": "evt-c5-sms",
+      "source": "pager",
+      "sourceEventId": "pg-c5-sms",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:15:00+05:30",
+      "discoveredAt": "2026-12-11T03:15:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "notification-service",
+      "relatedServices": ["sms-provider"],
+      "severity": "warning",
+      "title": "WARN SMS provider error rate 12%",
+      "metric": { "name": "sms_provider_error_rate", "value": 12, "unit": "%", "comparator": "gt" },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: WARN SMS provider error rate 12%"
+    }
+  ],
+  "maintenanceWindows": [],
+  "deployments": [
+    {
+      "id": "dep-notif-c5",
+      "service": "notification-service",
+      "version": "v2.14.0",
+      "deployedAt": "2026-12-10T23:00:00+05:30",
+      "actor": "meghna.r",
+      "environment": "production",
+      "source": "slack-deploy-bot"
+    }
+  ],
+  "historicalPatterns": []
+}
