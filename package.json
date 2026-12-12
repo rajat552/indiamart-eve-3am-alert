@@ -1,6 +1,7 @@
 {
-  "name": "_eve_tmp_3am",
-  "version": "0.0.0",
+  "name": "indiamart-eve-hackathon-problem-17-the-3am-alert",
+  "version": "1.0.0",
+  "description": "The 3 AM Alert — Evidence-grounded on-call incident triage agent built on Vercel EVE (IndiaMART EVE Hackathon 2026, Problem 17, Team BroCode).",
   "type": "module",
   "imports": {
     "#*": "./agent/*",
@@ -12,6 +13,7 @@
     "dev": "eve dev",
     "eval": "eve eval",
     "start": "eve start",
+    "test": "node --import tsx --test tests/unit/*.test.ts tests/integration/*.test.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
@@ -22,10 +24,10 @@
   },
   "devDependencies": {
     "@types/node": "26.x",
+    "tsx": "^4.23.15",
     "typescript": "7.0.2"
   },
   "engines": {
     "node": "26.x"
   }
-
 }
