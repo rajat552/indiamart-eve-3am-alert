@@ -1,8 +1,5 @@
 export type AdapterStatus =
-  | "fixture_mode"
-  | "configured_readonly"
-  | "not_configured"
-  | "unavailable";
+  "fixture_mode" | "configured_readonly" | "not_configured" | "unavailable";
 
 export interface ProviderAdapterHealth {
   provider: "pagerduty" | "slack" | "email" | "observability" | "deployments";
@@ -46,4 +43,51 @@ export function listAllAdapterHealth(): ProviderAdapterHealth[] {
   return (["pagerduty", "slack", "email", "observability", "deployments"] as const).map(
     getAdapterHealth,
   );
+}
+
+export type AlertSeverity = "critical" | "warning" | "info" | "resolved";
+
+export interface NormalizedAlertEvent {
+  id: string;
+  fingerprint: string;
+  source: "pagerduty" | "alertmanager" | "datadog" | "opsgenie" | "slack" | "email" | "fixture";
+  service: string;
+  severity: AlertSeverity;
+  title: string;
+  summary: string;
+  timestamp: string;
+  confidence: "high" | "medium" | "low";
+  metadata: Record<string, unknown>;
+}
+
+export interface AlertSourceAdapter<TPayload = unknown> {
+  readonly source: NormalizedAlertEvent["source"];
+  parse(payload: TPayload): NormalizedAlertEvent[];
+}
+
+export interface TelemetrySnapshot {
+  service: string;
+  status: "ok" | "unavailable";
+  p99Ms?: number;
+  errorRatePct?: number;
+  checkoutSuccessPct?: number;
+  baselineP99Ms?: number;
+  baselineErrorRatePct?: number;
+  measuredAt: string;
+}
+
+export interface TelemetryAdapter {
+  fetchSnapshot(service: string): Promise<TelemetrySnapshot>;
+}
+
+export interface DeployEvent {
+  service: string;
+  version: string;
+  author: string;
+  deployedAt: string;
+  url?: string;
+}
+
+export interface ChangeContextAdapter {
+  fetchRecentDeploys(service: string, windowMinutes: number): Promise<DeployEvent[]>;
 }
