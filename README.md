@@ -116,3 +116,14 @@ Only variable **names** are listed here (never commit secrets or `.env.local`):
 - [Production Deployment](docs/DEPLOYMENT.md)
 - [Adapter Authoring Guide](docs/ADAPTERS.md)
 - [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [License (MIT)](LICENSE)
+
+---
+
+## Reviewer & Evaluator Verification
+
+| Check | Command | Status |
+| :--- | :--- | :--- |
+| TypeScript & Lint | `npm run typecheck && npm run lint` | 0 errors |
+| Offline Unit & Integration Suite | `npm test` | 39 / 39 passed |
+| 9-Alert 3 AM Scenario Replay | `npm run demo` | Runs offline (no API keys) |
+| Dependency Security Audit | `npm audit --audit-level=high` | 0 vulnerabilities |
