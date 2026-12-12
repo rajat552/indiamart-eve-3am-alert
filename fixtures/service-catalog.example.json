@@ -1,0 +1,56 @@
+{
+  "synthetic": true,
+  "note": "Synthetic demo service catalog for IndiaMART EVE Hackathon Problem 17. Relationships marked assumedForDemo=true are illustrative defaults and do not represent any real organization.",
+  "services": [
+    {
+      "name": "payments-api",
+      "aliases": ["payment-api", "payments", "payment-gateway-client"],
+      "tier": "tier-0",
+      "criticalUserJourneys": ["checkout_payment"],
+      "dependsOn": ["payment-gateway"],
+      "onCallRole": "Payments On-Call Engineer",
+      "runbookIds": ["payment-checkout-triage"],
+      "assumedForDemo": true
+    },
+    {
+      "name": "checkout-service",
+      "aliases": ["checkout", "checkout-api"],
+      "tier": "tier-0",
+      "criticalUserJourneys": ["checkout_payment"],
+      "dependsOn": ["payments-api", "order-service"],
+      "onCallRole": "Checkout On-Call Engineer",
+      "runbookIds": ["payment-checkout-triage"],
+      "assumedForDemo": true
+    },
+    {
+      "name": "order-service",
+      "aliases": ["orders-api", "orders"],
+      "tier": "tier-0",
+      "criticalUserJourneys": ["checkout_payment", "order_fulfillment"],
+      "dependsOn": ["db-primary"],
+      "onCallRole": "Orders On-Call Engineer",
+      "runbookIds": ["payment-checkout-triage"],
+      "assumedForDemo": true
+    },
+    {
+      "name": "notification-service",
+      "aliases": ["notifications", "sms-service"],
+      "tier": "tier-1",
+      "criticalUserJourneys": ["post_order_notifications"],
+      "dependsOn": ["sms-provider"],
+      "onCallRole": "Notifications On-Call Engineer",
+      "runbookIds": ["noise-and-flap-policy"],
+      "assumedForDemo": true
+    },
+    {
+      "name": "db-replica-2",
+      "aliases": ["replica-db-2"],
+      "tier": "tier-2",
+      "criticalUserJourneys": ["read_analytics_and_backups"],
+      "dependsOn": [],
+      "onCallRole": "Database Operations",
+      "runbookIds": ["noise-and-flap-policy"],
+      "assumedForDemo": true
+    }
+  ]
+}
