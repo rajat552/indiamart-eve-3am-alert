@@ -15,3 +15,14 @@ Deterministic operations (parsing, schema validation, timezone normalization, fi
 - `agent/channels/incident-webhook.ts`: Custom EVE HTTP channel serving the `/eve/v1/incident-demo` triage console and `/eve/v1/incident-demo/analyze` endpoint.
 - `agent/hooks/audit.ts`: Redacted structured lifecycle audit logging.
 - `agent/schedules/daily-summary.ts`: Read-only 10:00 IST daily morning review cron.
+
+## Production Pipeline Flow
+
+```mermaid
+flowchart LR
+  A["Webhooks (PD / AM / DD / OG)"] --> B["WebhookGuard & Prompt Isolation"]
+  B --> C["Persistent Dedup & Sleep Contracts"]
+  C --> D["Verified Recovery & Correlation"]
+  D --> E["EVE Agent + Action Safety Gate"]
+  E --> F["Slack / Telegram Brief + Approval Queue"]
+```
