@@ -1,0 +1,62 @@
+{
+  "scenarioId": "07-conflicting-signals",
+  "name": "Conflicting Signals",
+  "description": "Counterfactual: payments-api metric reports healthy p99 latency (0.8s) while checkout drops to 71% and support reports 40+ charged without orders.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-c7-pay-ok",
+      "source": "metrics",
+      "sourceEventId": "met-c7-pay-ok",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:11:00+05:30",
+      "discoveredAt": "2026-12-11T03:11:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "payments-api",
+      "severity": "info",
+      "title": "payments-api p99 latency 0.8s (healthy)",
+      "metric": { "name": "p99_latency_seconds", "value": 0.8, "threshold": 2.0, "unit": "s", "comparator": "gt" },
+      "status": "recovered",
+      "evidenceTrust": "measured",
+      "rawText": "Metrics: payments-api p99 latency 0.8s (healthy)"
+    },
+    {
+      "id": "evt-c7-checkout-drop",
+      "source": "pager",
+      "sourceEventId": "pg-c7-chk",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:12:00+05:30",
+      "discoveredAt": "2026-12-11T03:12:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "severity": "critical",
+      "title": "CRIT checkout success rate 71%",
+      "metric": { "name": "checkout_success_rate", "value": 71, "threshold": 97, "baseline": 97, "unit": "%", "comparator": "lt" },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: CRIT checkout success rate 71%, normal 97%+"
+    },
+    {
+      "id": "evt-c7-ravi",
+      "source": "support",
+      "sourceEventId": "slk-c7-ravi",
+      "eventType": "customer_report",
+      "occurredAt": "2026-12-11T03:18:00+05:30",
+      "discoveredAt": "2026-12-11T03:18:01+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "checkout-service",
+      "relatedServices": ["payments-api", "order-service"],
+      "severity": "critical",
+      "title": "Support report: 40+ customers charged without order creation",
+      "status": "reported",
+      "actor": { "id": "ravi.support", "displayName": "Ravi", "role": "support_night_lead" },
+      "evidenceTrust": "human_reported",
+      "rawText": "Slack DM from Ravi: 40+ customers charged without order."
+    }
+  ],
+  "maintenanceWindows": [],
+  "deployments": [],
+  "historicalPatterns": []
+}
