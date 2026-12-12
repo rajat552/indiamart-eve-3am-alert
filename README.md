@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/License-MIT-3b82f6?style=flat-square" alt="License MIT" />
   <img src="https://img.shields.io/badge/TypeScript-7.x-2563eb?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 7.x" />
   <img src="https://img.shields.io/badge/Node-24%2B-16a34a?style=flat-square&logo=node.js&logoColor=white" alt="Node 24+" />
-  <img src="https://img.shields.io/badge/Tests-36%20passed-22c55e?style=flat-square" alt="Tests 36 passed" />
+  <img src="https://img.shields.io/badge/Tests-46%20passed-22c55e?style=flat-square" alt="Tests 46 passed" />
 </p>
 
 > **At 3 AM, an on-call engineer shouldn't have to parse nine noisy alerts across PagerDuty, Slack, and email — or risk breaking production with an unverified rollback.**
@@ -77,7 +77,7 @@ flowchart LR
 - `agent/lib/policy/` — Action safety policy, Sleep Contracts, Approval Queue, and RBAC.
 - `agent/lib/state/` — Pluggable `StateStore`, persistent deduplication, incident timelines, and audit trail.
 - `agent/channels/` — Slack, Telegram, webhook, and `/healthz` + `/readyz` endpoints.
-- `tests/` & `evals/` — 36 offline unit/integration tests, latency benchmarks, and EVE evaluation suites.
+- `tests/` & `evals/` — 46 offline unit/integration tests, latency benchmarks, and EVE evaluation suites.
 
 ---
 
@@ -119,11 +119,28 @@ Only variable **names** are listed here (never commit secrets or `.env.local`):
 
 ---
 
+## Offline Demo & Execution Modes
+
+### Interactive Offline Demo (No API Keys Required)
+```sh
+npm run demo                           # Flagship 9-alert scenario
+npm run demo -- 04-chronic-disk-only   # Run any of the 8 scenarios
+npm run demo -- --json                 # Raw JSON output
+```
+Available scenarios: `01-tonights-nine-alerts`, `02-payment-outage-no-maintenance`, `03-maintenance-no-customer-impact`, `04-chronic-disk-only`, `05-notification-deploy-sms-only`, `06-support-report-with-missing-metrics`, `07-conflicting-signals`, `08-duplicate-and-replayed-alerts`.
+
+### Execution Modes
+- **EVE Runtime (Primary):** `npm start` (`eve start`) / `npm run dev` (`eve dev`) — requires `AI_GATEWAY_API_KEY` for live LLM calls.
+- **HTTP Webhook Server (Secondary):** `npm run start:server` (`tsx agent/server.ts`) — exposes `GET /healthz`, `GET /readyz`, and `POST /webhooks/{pagerduty,alertmanager,datadog,opsgenie}`. PagerDuty uses `X-PagerDuty-Signature` HMAC-SHA256; Alertmanager, Datadog, and Opsgenie use `Authorization: Bearer <WEBHOOK_SECRET>`.
+- **Current Limitations:** `InMemoryStateStore` is the active default store (Redis persistence is not wired); Slack, Telegram, and Whisper run in `dry_run` / `stub` mode without live tokens.
+
+---
+
 ## Reviewer & Evaluator Verification
 
 | Check | Command | Status |
 | :--- | :--- | :--- |
 | TypeScript & Lint | `npm run typecheck && npm run lint` | 0 errors |
-| Offline Unit & Integration Suite | `npm test` | 39 / 39 passed |
+| Offline Unit & Integration Suite | `npm test` | 46 / 46 passed |
 | 9-Alert 3 AM Scenario Replay | `npm run demo` | Runs offline (no API keys) |
 | Dependency Security Audit | `npm audit --audit-level=high` | 0 vulnerabilities |

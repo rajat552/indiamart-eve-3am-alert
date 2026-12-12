@@ -6,7 +6,7 @@ import {
   loadServiceCatalog,
   saveAnalysisResult,
 } from "../lib/fixtures/load-scenario.js";
-import { analyzeScenarioBundle } from "../lib/pipeline/analyze-scenario.js";
+import { analyzeScenarioBundleWithPolicy } from "../lib/pipeline/analyze-scenario.js";
 import { redactSensitiveText } from "../lib/policy/action-safety.js";
 import { RawInputEventSchema } from "../lib/schemas/event.js";
 
@@ -17,7 +17,9 @@ export default defineTool({
     scenarioId: z
       .enum(AVAILABLE_SCENARIOS)
       .optional()
-      .describe("Committed synthetic scenario fixture ID (defaults to 01-tonights-nine-alerts if rawEvents omitted)."),
+      .describe(
+        "Committed synthetic scenario fixture ID (defaults to 01-tonights-nine-alerts if rawEvents omitted).",
+      ),
     rawEvents: z
       .array(RawInputEventSchema)
       .max(100)
@@ -44,7 +46,7 @@ export default defineTool({
         }
       : await loadScenarioFixture(scenarioId ?? "01-tonights-nine-alerts");
 
-    const result = analyzeScenarioBundle(bundle, catalog);
+    const result = await analyzeScenarioBundleWithPolicy(bundle, { catalog });
     saveAnalysisResult(result);
 
     // Redact any accidental sensitive strings in serialized output

@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { assessPriority } from "../policy/priority.js";
+import { matchSleepContract } from "../policy/sleep-contracts.js";
+import { InMemoryStateStore, type StateStore } from "../state/store.js";
+import { evaluateVerifiedRecovery, type RecoveryState } from "./verified-recovery.js";
 import type { ScenarioBundle, ServiceCatalog } from "../schemas/context.js";
 import type { CanonicalEvent } from "../schemas/event.js";
 import type {
@@ -22,12 +25,12 @@ function buildTimeline(
   classifications: Map<string, SignalClassification>,
 ): IncidentTimelineEntry[] {
   return [...events]
-    .sort((a, b) =>
-      (a.occurredAt ?? a.discoveredAt).localeCompare(b.occurredAt ?? b.discoveredAt),
-    )
+    .sort((a, b) => (a.occurredAt ?? a.discoveredAt).localeCompare(b.occurredAt ?? b.discoveredAt))
     .map((evt) => ({
       timestamp: evt.occurredAt ?? evt.discoveredAt,
-      istTime: evt.occurredAt ? formatIstTime(evt.occurredAt) : "unknown-time (discovered " + formatIstTime(evt.discoveredAt) + ")",
+      istTime: evt.occurredAt
+        ? formatIstTime(evt.occurredAt)
+        : "unknown-time (discovered " + formatIstTime(evt.discoveredAt) + ")",
       eventId: evt.id,
       service: evt.service ?? "unknown",
       source: evt.source,
@@ -44,7 +47,9 @@ function buildCustomerImpact(events: CanonicalEvent[]): CustomerImpact {
     if (evt.evidenceTrust === "measured" && evt.status === "firing") {
       if (evt.metric) {
         const thresholdStr =
-          evt.metric.threshold !== undefined ? ` (threshold/baseline: ${evt.metric.threshold}${evt.metric.unit ?? ""})` : "";
+          evt.metric.threshold !== undefined
+            ? ` (threshold/baseline: ${evt.metric.threshold}${evt.metric.unit ?? ""})`
+            : "";
         measuredMetrics.push(
           `${evt.service ?? "unknown"} ${evt.metric.name}: ${evt.metric.value}${evt.metric.unit ?? ""}${thresholdStr}`,
         );
@@ -70,9 +75,7 @@ function buildCustomerImpact(events: CanonicalEvent[]): CustomerImpact {
   const parts: string[] = [];
   if (hasMeasuredImpact) parts.push(`Measured: ${measuredMetrics.join("; ")}.`);
   if (hasReportedImpact) {
-    parts.push(
-      `Reported (not yet reconciled): ${reportedSymptoms.join("; ")}.`,
-    );
+    parts.push(`Reported (not yet reconciled): ${reportedSymptoms.join("; ")}.`);
   }
   if (parts.length === 0) parts.push("No confirmed or reported customer impact.");
 
@@ -110,7 +113,9 @@ function buildHypotheses(params: {
   const evIdByEventId = new Map(evidence.map((e) => [e.eventId, e.evidenceId]));
 
   const payEvt = primaryEvents.find((e) => e.service === "payments-api" && e.status === "firing");
-  const chkEvt = primaryEvents.find((e) => e.service === "checkout-service" && e.status === "firing");
+  const chkEvt = primaryEvents.find(
+    (e) => e.service === "checkout-service" && e.status === "firing",
+  );
   const raviEvt = primaryEvents.find((e) => e.eventType === "customer_report");
   const healthyPayEvt = allEvents.find(
     (e) => e.service === "payments-api" && e.status === "recovered",
@@ -127,51 +132,68 @@ function buildHypotheses(params: {
 
     hypotheses.push({
       id: "hyp-gateway-maintenance",
-      statement: "Scheduled payment gateway maintenance contributed to payment timeouts and checkout degradation.",
+      statement:
+        "Scheduled payment gateway maintenance contributed to payment timeouts and checkout degradation.",
       confidence: "moderate",
       supportingEvidenceIds: supporting,
-      contradictingEvidenceIds: healthyPayEvt ? [evIdByEventId.get(healthyPayEvt.id)!].filter(Boolean) : [],
-      assumptions: ["Payment gateway maintenance timeouts propagate to payments-api and checkout-service."],
+      contradictingEvidenceIds: healthyPayEvt
+        ? [evIdByEventId.get(healthyPayEvt.id)!].filter(Boolean)
+        : [],
+      assumptions: [
+        "Payment gateway maintenance timeouts propagate to payments-api and checkout-service.",
+      ],
       missingEvidence: [
         "Request-level gateway timeout/error codes for 03:07-03:18 IST",
         "Transaction reconciliation between gateway captures and created order IDs",
       ],
-      verificationStep: "Inspect payment gateway response codes, timeout counts, and payments-api traces for 03:07-03:18 IST.",
+      verificationStep:
+        "Inspect payment gateway response codes, timeout counts, and payments-api traces for 03:07-03:18 IST.",
     });
   } else if (primaryEvents.length > 0) {
     hypotheses.push({
       id: "hyp-unidentified-payment-cause",
-      statement: "Payment/checkout degradation root cause is currently unknown (no overlapping gateway maintenance notice found).",
+      statement:
+        "Payment/checkout degradation root cause is currently unknown (no overlapping gateway maintenance notice found).",
       confidence: "low",
       supportingEvidenceIds: primaryEvents
         .map((e) => evIdByEventId.get(e.id))
         .filter((x): x is string => Boolean(x)),
-      contradictingEvidenceIds: healthyPayEvt ? [evIdByEventId.get(healthyPayEvt.id)!].filter(Boolean) : [],
+      contradictingEvidenceIds: healthyPayEvt
+        ? [evIdByEventId.get(healthyPayEvt.id)!].filter(Boolean)
+        : [],
       assumptions: [],
       missingEvidence: [
         "Payment gateway status and timeout logs",
         "payments-api and checkout-service error traces",
         "Recent payment/checkout deployment or config history",
       ],
-      verificationStep: "Check payments-api traces, gateway error rates, and reconcile pending charges against order records.",
+      verificationStep:
+        "Check payments-api traces, gateway error rates, and reconcile pending charges against order records.",
     });
   }
 
   // Hypothesis 2: Recent notification deployment
   const notifDeploy = deployments.find((d) => d.service === "notification-service");
   if (notifDeploy) {
-    const depEvt = allEvents.find((e) => e.eventType === "deployment" && e.service === "notification-service");
-    const smsEvt = allEvents.find((e) => e.service === "notification-service" && e.eventType === "metric_alert");
+    const depEvt = allEvents.find(
+      (e) => e.eventType === "deployment" && e.service === "notification-service",
+    );
+    const smsEvt = allEvents.find(
+      (e) => e.service === "notification-service" && e.eventType === "metric_alert",
+    );
     hypotheses.push({
       id: "hyp-notification-deploy",
       statement: `notification-service ${notifDeploy.version} deployment at ${formatIstTime(notifDeploy.deployedAt)} caused the payment/checkout failure.`,
       confidence: "low",
-      supportingEvidenceIds: depEvt && evIdByEventId.get(depEvt.id) ? [evIdByEventId.get(depEvt.id)!] : [],
+      supportingEvidenceIds:
+        depEvt && evIdByEventId.get(depEvt.id) ? [evIdByEventId.get(depEvt.id)!] : [],
       contradictingEvidenceIds: [
         payEvt ? evIdByEventId.get(payEvt.id) : undefined,
         chkEvt ? evIdByEventId.get(chkEvt.id) : undefined,
       ].filter((x): x is string => Boolean(x)),
-      assumptions: ["Requires proof that notification-service is on the synchronous payment/checkout critical path."],
+      assumptions: [
+        "Requires proof that notification-service is on the synchronous payment/checkout critical path.",
+      ],
       missingEvidence: [
         "Change diff for notification-service v2.14.0",
         "Dependency trace showing notification-service blocking checkout or payment capture",
@@ -187,13 +209,21 @@ function buildHypotheses(params: {
   if (smsEvt) {
     hypotheses.push({
       id: "hyp-sms-provider",
-      statement: "SMS provider degradation explains the 12% SMS error rate as a separate or secondary notification issue, not the primary payment/order failure.",
+      statement:
+        "SMS provider degradation explains the 12% SMS error rate as a separate or secondary notification issue, not the primary payment/order failure.",
       confidence: "moderate",
       supportingEvidenceIds: evIdByEventId.get(smsEvt.id) ? [evIdByEventId.get(smsEvt.id)!] : [],
-      contradictingEvidenceIds: raviEvt && evIdByEventId.get(raviEvt.id) ? [evIdByEventId.get(raviEvt.id)!] : [],
-      assumptions: ["SMS delivery failures do not block order persistence unless synchronously coupled."],
-      missingEvidence: ["SMS provider status page / error breakdown", "Notification queue/retry metrics"],
-      verificationStep: "Check notification-service SMS provider error responses separately from payment capture.",
+      contradictingEvidenceIds:
+        raviEvt && evIdByEventId.get(raviEvt.id) ? [evIdByEventId.get(raviEvt.id)!] : [],
+      assumptions: [
+        "SMS delivery failures do not block order persistence unless synchronously coupled.",
+      ],
+      missingEvidence: [
+        "SMS provider status page / error breakdown",
+        "Notification queue/retry metrics",
+      ],
+      verificationStep:
+        "Check notification-service SMS provider error responses separately from payment capture.",
     });
   }
 
@@ -204,11 +234,16 @@ function buildHypotheses(params: {
       id: "hyp-chronic-disk",
       statement: `Chronic disk warning on ${chronicDisk.service} caused the incident.`,
       confidence: "very_low",
-      supportingEvidenceIds: evIdByEventId.get(chronicDisk.eventId) ? [evIdByEventId.get(chronicDisk.eventId)!] : [],
+      supportingEvidenceIds: evIdByEventId.get(chronicDisk.eventId)
+        ? [evIdByEventId.get(chronicDisk.eventId)!]
+        : [],
       contradictingEvidenceIds: [],
-      assumptions: ["Repeats nightly during backups for 30 days and has no observed link to payment-path latency."],
+      assumptions: [
+        "Repeats nightly during backups for 30 days and has no observed link to payment-path latency.",
+      ],
       missingEvidence: ["Replication lag or disk-full errors affecting transactional DB"],
-      verificationStep: "Keep visible; escalate only if disk usage exceeds reopen threshold or persists past backup window.",
+      verificationStep:
+        "Keep visible; escalate only if disk usage exceeds reopen threshold or persists past backup window.",
     });
   }
 
@@ -222,12 +257,14 @@ function buildHypotheses(params: {
       supportingEvidenceIds: evIdByEventId.get(recoveredFlap.failedEventId)
         ? [evIdByEventId.get(recoveredFlap.failedEventId)!]
         : [],
-      contradictingEvidenceIds: recoveredFlap.recoveredEventId && evIdByEventId.get(recoveredFlap.recoveredEventId)
-        ? [evIdByEventId.get(recoveredFlap.recoveredEventId)!]
-        : [],
+      contradictingEvidenceIds:
+        recoveredFlap.recoveredEventId && evIdByEventId.get(recoveredFlap.recoveredEventId)
+          ? [evIdByEventId.get(recoveredFlap.recoveredEventId)!]
+          : [],
       assumptions: [],
       missingEvidence: ["Sustained order-service 5xx errors or order-persistence DB failures"],
-      verificationStep: "Monitor order-service for repeat flaps; correlate only if order-persistence traces fail.",
+      verificationStep:
+        "Monitor order-service for repeat flaps; correlate only if order-persistence traces fail.",
     });
   }
 
@@ -286,9 +323,7 @@ export function analyzeScenarioBundle(
       affectedCriticalServices: affectedServices,
     });
 
-    const sortedTimes = clusterEvents
-      .map((e) => e.occurredAt ?? e.discoveredAt)
-      .sort();
+    const sortedTimes = clusterEvents.map((e) => e.occurredAt ?? e.discoveredAt).sort();
 
     const hypotheses = isPrimary
       ? buildHypotheses({
@@ -311,8 +346,10 @@ export function analyzeScenarioBundle(
             whyNow: customerImpact.hasReportedImpact
               ? "Support reports 40+ customers charged without orders; must quantify confirmed vs pending transactions before any action."
               : "Verify whether payment degradation caused unfulfilled charges.",
-            whatToInspect: "Payment gateway authorizations/captures, idempotency keys, and order-service order IDs for 03:07-03:18 IST.",
-            expectedEvidence: "Exact count of charged-without-order vs pending/timed-out transactions.",
+            whatToInspect:
+              "Payment gateway authorizations/captures, idempotency keys, and order-service order IDs for 03:07-03:18 IST.",
+            expectedEvidence:
+              "Exact count of charged-without-order vs pending/timed-out transactions.",
             risk: "read_only",
             requiresApproval: false,
             owner: "Payments On-Call (exact individual owner unknown in supplied data)",
@@ -324,8 +361,10 @@ export function analyzeScenarioBundle(
               correlated.overlappingMaintenance.length > 0
                 ? "Scheduled gateway maintenance (02:30-04:00 IST) overlaps incident window."
                 : "Identify whether upstream gateway timeouts are driving payments-api p99 latency.",
-            whatToInspect: "Gateway response codes, timeout rates, and request IDs for 03:07-03:18 IST.",
-            expectedEvidence: "Confirmation of whether gateway timeouts match the 4.2s p99 latency spike.",
+            whatToInspect:
+              "Gateway response codes, timeout rates, and request IDs for 03:07-03:18 IST.",
+            expectedEvidence:
+              "Confirmation of whether gateway timeouts match the 4.2s p99 latency spike.",
             risk: "read_only",
             requiresApproval: false,
             owner: "Payments On-Call (exact individual owner unknown in supplied data)",
@@ -334,7 +373,8 @@ export function analyzeScenarioBundle(
             order: 3,
             title: "Inspect payments-api and checkout-service traces",
             whyNow: "Confirm where latency and 29% checkout failure occur in the request path.",
-            whatToInspect: "p95/p99 latency breakdown, retry behavior, and order-persistence spans.",
+            whatToInspect:
+              "p95/p99 latency breakdown, retry behavior, and order-persistence spans.",
             expectedEvidence: "Trace-level bottleneck and dependency isolation.",
             risk: "read_only",
             requiresApproval: false,
@@ -358,17 +398,24 @@ export function analyzeScenarioBundle(
       "Exact individual on-call owner names are not present in supplied data.",
     ];
     if (customerImpact.hasReportedImpact) {
-      unknowns.push("Exact reconciled count of customers charged without an order is not yet verified.");
+      unknowns.push(
+        "Exact reconciled count of customers charged without an order is not yet verified.",
+      );
     }
     if (correlated.overlappingMaintenance.length > 0) {
-      unknowns.push("Request-level gateway timeout logs have not yet been queried to confirm maintenance as root cause.");
+      unknowns.push(
+        "Request-level gateway timeout logs have not yet been queried to confirm maintenance as root cause.",
+      );
     } else if (isPrimary) {
-      unknowns.push("No overlapping maintenance or payment-service deploy record was supplied; root cause remains unconfirmed.");
+      unknowns.push(
+        "No overlapping maintenance or payment-service deploy record was supplied; root cause remains unconfirmed.",
+      );
     }
 
-    const supportMessage = customerImpact.hasMeasuredImpact || customerImpact.hasReportedImpact
-      ? "DRAFT — HUMAN REVIEW REQUIRED: We are actively investigating an issue affecting payment processing and checkout completion. Our team is checking affected transactions to verify whether any payments succeeded without order creation. We have not confirmed the root cause yet and will share an update as soon as reconciliation and diagnostics progress."
-      : "DRAFT — HUMAN REVIEW REQUIRED: No customer-facing payment impact is currently confirmed; monitoring continues.";
+    const supportMessage =
+      customerImpact.hasMeasuredImpact || customerImpact.hasReportedImpact
+        ? "DRAFT — HUMAN REVIEW REQUIRED: We are actively investigating an issue affecting payment processing and checkout completion. Our team is checking affected transactions to verify whether any payments succeeded without order creation. We have not confirmed the root cause yet and will share an update as soon as reconciliation and diagnostics progress."
+        : "DRAFT — HUMAN REVIEW REQUIRED: No customer-facing payment impact is currently confirmed; monitoring continues.";
 
     const usedCatalog = catalog ?? bundle.serviceCatalog;
     const ownerEntry = usedCatalog?.services.find((s) => affectedServices.includes(s.name));
@@ -476,9 +523,96 @@ export function analyzeScenarioBundle(
     contextSummary: {
       maintenanceWindows: bundle.maintenanceWindows,
       deployments: bundle.deployments,
-      unresolvedOwnership: ["payments-api", "checkout-service", "order-service", "notification-service"],
+      unresolvedOwnership: [
+        "payments-api",
+        "checkout-service",
+        "order-service",
+        "notification-service",
+      ],
     },
     safetyNotice:
       "Read-only analysis complete. No rollback, service restart, refund, payment retry, order replay, or external customer broadcast was executed.",
+  };
+}
+
+export interface PolicyEnrichedAnalysisResult extends IncidentAnalysisResult {
+  sleepContractEvaluations: Array<{
+    incidentId: string;
+    suppressed: boolean;
+    reason?: string;
+  }>;
+  recoveryEvaluations: RecoveryState[];
+}
+
+export async function analyzeScenarioBundleWithPolicy(
+  bundle: ScenarioBundle,
+  options: {
+    catalog?: ServiceCatalog;
+    store?: StateStore;
+    requiredHealthyChecks?: number;
+  } = {},
+): Promise<PolicyEnrichedAnalysisResult> {
+  const base = analyzeScenarioBundle(bundle, options.catalog);
+  const store = options.store ?? new InMemoryStateStore();
+  const sleepContractEvaluations: PolicyEnrichedAnalysisResult["sleepContractEvaluations"] = [];
+  const recoveryEvaluations: RecoveryState[] = [];
+
+  const allIncidents = [
+    ...(base.primaryIncident ? [base.primaryIncident] : []),
+    ...base.secondaryIncidents,
+  ];
+
+  for (const inc of allIncidents) {
+    const isCriticalOrCustomer =
+      inc.priorityCandidate === "P1_candidate" ||
+      inc.customerImpact.hasMeasuredImpact ||
+      inc.customerImpact.hasReportedImpact;
+
+    if (isCriticalOrCustomer) {
+      sleepContractEvaluations.push({
+        incidentId: inc.incidentId,
+        suppressed: false,
+        reason: "Critical or customer-impacting incident cannot be suppressed by Sleep Contract",
+      });
+      continue;
+    }
+
+    const service = inc.affectedServices[0] ?? "unknown";
+    const metrics = bundle.events
+      .filter(
+        (e) =>
+          e.service === service &&
+          typeof (e.metric as { value?: unknown } | undefined)?.value === "number",
+      )
+      .map((e) => e.metric as { value: number; unit?: string; name?: string });
+    const match = await matchSleepContract(store, service, inc.title, metrics);
+    sleepContractEvaluations.push({
+      incidentId: inc.incidentId,
+      suppressed: match.suppressed,
+      reason: match.reason,
+    });
+  }
+
+  const services = Array.from(
+    new Set(allIncidents.flatMap((i) => i.affectedServices).filter(Boolean)),
+  );
+  for (const service of services) {
+    const hasActiveCritical = allIncidents.some(
+      (i) => i.affectedServices.includes(service) && i.priorityCandidate === "P1_candidate",
+    );
+    const state = await evaluateVerifiedRecovery(
+      store,
+      service,
+      !hasActiveCritical,
+      options.requiredHealthyChecks ?? 3,
+      base.analysisId,
+    );
+    recoveryEvaluations.push(state);
+  }
+
+  return {
+    ...base,
+    sleepContractEvaluations,
+    recoveryEvaluations,
   };
 }
