@@ -1,0 +1,52 @@
+{
+  "scenarioId": "04-chronic-disk-only",
+  "name": "Chronic Disk Warning Only",
+  "description": "Counterfactual: only the recurring 03:07 IST backup-time disk warning on db-replica-2 arrives.",
+  "synthetic": true,
+  "timezone": "Asia/Kolkata",
+  "referenceDate": "2026-12-11",
+  "events": [
+    {
+      "id": "evt-c4-disk-warn",
+      "source": "pager",
+      "sourceEventId": "pg-c4-0307-disk",
+      "eventType": "metric_alert",
+      "occurredAt": "2026-12-11T03:07:00+05:30",
+      "discoveredAt": "2026-12-11T03:07:02+05:30",
+      "timezone": "Asia/Kolkata",
+      "service": "db-replica-2",
+      "severity": "warning",
+      "title": "WARN disk_usage > 85% on db-replica-2",
+      "metric": { "name": "disk_usage_percent", "value": 87, "threshold": 85, "unit": "%", "comparator": "gt" },
+      "status": "firing",
+      "evidenceTrust": "measured",
+      "rawText": "Pager: WARN disk_usage > 85% on db-replica-2; fires every night at 03:00 during backups for 30 days"
+    }
+  ],
+  "maintenanceWindows": [],
+  "deployments": [],
+  "historicalPatterns": [
+    {
+      "fingerprint": "pager|db-replica-2|disk_usage_percent",
+      "service": "db-replica-2",
+      "metricOrPattern": "disk_usage > 85%",
+      "firstSeen": "2026-11-11T03:00:00+05:30",
+      "lastSeen": "2026-12-10T03:07:00+05:30",
+      "occurrenceCount": 30,
+      "typicalTimeWindow": {
+        "startIst": "02:55",
+        "endIst": "03:35",
+        "reason": "Nightly backup job temporary snapshot usage"
+      },
+      "typicalMaxValue": 89,
+      "recoveryPattern": "Auto-clears after nightly backup completes",
+      "knownIssueStatus": "active_known_noise",
+      "expiresAt": "2026-12-25T00:00:00+05:30",
+      "reopenConditions": [
+        "Disk usage exceeds 92%",
+        "Persists past 03:45 IST",
+        "Fires outside 02:55-03:35 IST"
+      ]
+    }
+  ]
+}
